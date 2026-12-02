@@ -1,12 +1,12 @@
-// POST /api/scan  { url, fresh?, competitors?: string[] }  →  { id }
+// POST /api/scan  { url, fresh?, competitors?: string[] }  →  { id }  (answers at once; the scan runs in the background)
 // Runs on the server, never in the browser.
 
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { ScanError, runScan } from "@/lib/scanner";
 import { runPlacesScan } from "@/lib/scanner/placesMode";
 import { normalizeUrl } from "@/lib/scanner/fetchSite";
 import type { CompareEntry } from "@/lib/scanner/types";
-import { databaseProblem, hostOf, recentScan, saveReport } from "@/lib/db";
+import { createPendingScan, databaseProblem, failScan, finishScan, hostOf, recentScan, saveReport } from "@/lib/db";
 import { clientIp, rateLimit } from "@/lib/rateLimit";
 
 export const runtime = "nodejs";
@@ -66,35 +66,47 @@ async function handle(req: Request) {
   const wait = rateLimit(clientIp(req.headers), 1 + competitors.length);
   if (wait) return NextResponse.json({ error: `Too many scans. Try again in ${wait} seconds.` }, { status: 429 });
 
-  // Scan the business and its competitors at the same time.
-  const [main, ...others] = await Promise.allSettled([
-    runScan(url.toString(), { fresh: body.fresh }),
-    ...competitors.map((c) => scanOrReuse(c, !!body.fresh)),
-  ]);
-
-  if (main.status === "rejected") {
-    const e = main.reason;
-    if (e instanceof ScanError) return NextResponse.json({ error: e.message, code: e.code }, { status: 422 });
-    console.error(e);
-    return NextResponse.json({ error: "Something went wrong while scanning. Please try again." }, { status: 500 });
-  }
-
-  const report = main.value;
-  if (competitors.length) {
-    report.compare = others.map((r, i): CompareEntry =>
-      r.status === "fulfilled"
-        ? { input: competitors[i].host, id: r.value }
-        : { input: competitors[i].host, error: r.reason instanceof ScanError ? r.reason.message : "Scan failed." },
-    );
-  }
-  const id = await saveReport(report);
+  // Answer right away with the report's id; the scan keeps running on the server.
+  // The phone opens the report page, which shows progress and checks back until it's done,
+  // so a locked screen or dropped signal can't lose the scan.
+  const id = await createPendingScan(url.toString());
+  const fresh = !!body.fresh;
+  after(() => runInBackground(id, url, competitors, fresh));
   return NextResponse.json({ id });
+}
+
+async function runInBackground(id: string, url: URL, competitors: URL[], fresh: boolean) {
+  try {
+    // Scan the business and its competitors at the same time.
+    const [main, ...others] = await Promise.allSettled([
+      runScan(url.toString(), { fresh }),
+      ...competitors.map((c) => scanOrReuse(c, fresh)),
+    ]);
+    if (main.status === "rejected") {
+      const e = main.reason;
+      if (!(e instanceof ScanError)) console.error(e);
+      await failScan(id, e instanceof ScanError ? e.message : databaseProblem(e) ?? "Something went wrong while scanning. Please try again.");
+      return;
+    }
+    const report = main.value;
+    if (competitors.length) {
+      report.compare = others.map((r, i): CompareEntry =>
+        r.status === "fulfilled"
+          ? { input: competitors[i].host, id: r.value }
+          : { input: competitors[i].host, error: r.reason instanceof ScanError ? r.reason.message : "Scan failed." },
+      );
+    }
+    await finishScan(id, report);
+  } catch (e) {
+    console.error(e);
+    await failScan(id, databaseProblem(e) ?? "Something went wrong while scanning. Please try again.").catch(() => {});
+  }
 }
 
 /** Scan a competitor, or reuse its saved report from the last hour. Returns the saved report id. */
 async function scanOrReuse(u: URL, fresh: boolean): Promise<string> {
   if (!fresh) {
-    const recent = await recentScan(hostOf(u.toString()));
+    const recent = await recentScan(hostOf(u.toString()), false);
     if (recent) return recent.id;
   }
   return saveReport(await runScan(u.toString(), { fresh }));

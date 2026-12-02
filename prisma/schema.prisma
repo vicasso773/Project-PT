@@ -22,6 +22,8 @@ model Scan {
   parentId     String? // set on competitor scans: the report they're compared against
   report       String // the full ScanReport as JSON
   leadSavedAt  DateTime? // when it was sent to Airtable as a lead
+  status       String    @default("done") // "pending" while scanning, then "done" or "error"
+  error        String? // plain-English reason when status is "error"
 
   @@index([host, createdAt])
   @@index([createdAt])

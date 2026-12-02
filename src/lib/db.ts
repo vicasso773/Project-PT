@@ -49,19 +49,66 @@ export async function saveReport(report: ScanReport, opts: { kind?: "site" | "pl
   return id;
 }
 
+/** A finished report (null if it doesn't exist, or is still scanning / failed). */
 export async function loadReport(id: string) {
   const row = await prisma.scan.findUnique({ where: { id } });
-  if (!row) return null;
+  if (!row || row.status !== "done") return null;
   return { ...row, data: JSON.parse(row.report) as ScanReport };
 }
 
-/** A scan of the same site from the last hour, if any (the 1-hour cache). */
-export async function recentScan(host: string) {
+/** Any scan row, finished or not. */
+export async function loadScanRow(id: string) {
+  return prisma.scan.findUnique({ where: { id }, select: { id: true, status: true, error: true, url: true, createdAt: true } });
+}
+
+/**
+ * A scan of the same site we can reuse: a finished one from the last hour (the 1-hour cache),
+ * or one that's still running from the last 5 minutes (so a double-tap doesn't start two scans).
+ */
+export async function recentScan(host: string, includeRunning = true) {
+  const now = Date.now();
   return prisma.scan.findFirst({
-    where: { host, kind: "site", createdAt: { gte: new Date(Date.now() - 60 * 60 * 1000) } },
+    where: {
+      host,
+      kind: "site",
+      OR: [
+        { status: "done", createdAt: { gte: new Date(now - 60 * 60 * 1000) } },
+        ...(includeRunning ? [{ status: "pending", createdAt: { gte: new Date(now - 5 * 60 * 1000) } }] : []),
+      ],
+    },
     orderBy: { createdAt: "desc" },
     select: { id: true },
   });
+}
+
+/** Create a placeholder row for a scan that's about to run in the background. */
+export async function createPendingScan(url: string) {
+  const id = newId();
+  const host = hostOf(url);
+  await prisma.scan.create({ data: { id, url, host, businessName: host, report: "{}", status: "pending" } });
+  return id;
+}
+
+/** Fill in a finished background scan. */
+export async function finishScan(id: string, report: ScanReport) {
+  await prisma.scan.update({
+    where: { id },
+    data: { status: "done", url: report.finalUrl, businessName: report.businessName, score: report.score, label: report.label, report: JSON.stringify(report) },
+  });
+}
+
+/** Mark a background scan as failed, with a plain-English reason. */
+export async function failScan(id: string, error: string) {
+  await prisma.scan.update({ where: { id }, data: { status: "error", error: error.slice(0, 500) } });
+}
+
+/** Status of a scan, for the report page to poll. Scans stuck "pending" over 6 minutes count as failed. */
+export async function scanStatus(id: string) {
+  const row = await prisma.scan.findUnique({ where: { id }, select: { status: true, error: true, createdAt: true } });
+  if (!row) return null;
+  if (row.status === "pending" && Date.now() - row.createdAt.getTime() > 6 * 60 * 1000)
+    return { status: "error", error: "The scan didn't finish in time. Please try again." };
+  return { status: row.status, error: row.error };
 }
 
 /** Load the competitor reports attached to a report. */

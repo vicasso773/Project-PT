@@ -1,17 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
-
-const STEPS = [
-  "Opening the website…",
-  "Reading the page like a customer would…",
-  "Checking phone, buttons and forms…",
-  "Checking Google basics…",
-  "Testing links…",
-  "Running Google's mobile speed test (this is the slow part)…",
-  "Adding it all up…",
-];
 
 export function ScanForm() {
   const router = useRouter();
@@ -21,15 +11,7 @@ export function ScanForm() {
   const [showComp, setShowComp] = useState(false);
   const [comp, setComp] = useState(["", ""]);
   const [busy, setBusy] = useState(false);
-  const [step, setStep] = useState(0);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!busy) return;
-    setStep(0);
-    const t = setInterval(() => setStep((s) => Math.min(s + 1, STEPS.length - 1)), 6000);
-    return () => clearInterval(t);
-  }, [busy]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -134,9 +116,9 @@ export function ScanForm() {
       {busy && (
         <div className="mt-6 rounded-2xl border border-line bg-panel p-5" aria-live="polite">
           <div className="h-1.5 overflow-hidden rounded-full bg-line">
-            <div className="h-full rounded-full bg-sage transition-[width] duration-1000" style={{ width: `${((step + 1) / STEPS.length) * 100}%` }} />
+            <div className="h-full rounded-full bg-sage transition-[width] duration-1000" style={{ width: "15%" }} />
           </div>
-          <p className="mt-3">{mode === "places" ? "Looking up the Google listing…" : STEPS[step]}</p>
+          <p className="mt-3">{mode === "places" ? "Looking up the Google listing…" : "Starting the scan…"}</p>
         </div>
       )}
       {error && (

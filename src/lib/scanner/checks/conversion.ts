@@ -4,6 +4,9 @@ import { type CheckFn, fail, knownUrls, pass, warn } from "./context";
 const CTA_RE =
   /\b(call( us| now| today)?|book( now| online| an? appointment)?|schedule( now| service| online)?|get (a |your )?(free )?(quote|estimate)|request (a )?(quote|estimate|service)|free (quote|estimate)|order( now| online)?|reserve|reservations?|make an appointment|start your order|contact us|llame|reserv[ae]|cotiza)\b/i;
 
+/** "Serving Naperville, Aurora and surrounding suburbs" etc. Written so it can't get stuck on long text. */
+const SERVICE_AREA_RE = /\bserv(?:ing|es?|ices?)\s+(?:the\s+)?(?:[a-z.'-]+,?\s+(?:and\s+|&\s+)?){1,6}?(?:area|suburbs|county|chicagoland)\b/i;
+
 const BOOKING_PROVIDERS: [string, RegExp][] = [
   ["Square", /square\.site|squareup\.com\/(appointments|book|store)|book\.squareup|app\.squareup\.com\/appointments/i],
   ["Toast", /toasttab\.com/i],
@@ -139,7 +142,7 @@ export const conversionChecks: Record<string, CheckFn> = {
 
   hours: ({ pages, places }) => {
     const re =
-      /\b(mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?\s*(?:[-–—to&,]+\s*(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?)?\s*:?\s*\d{1,2}(?::\d{2})?\s*(?:am|pm|a\.m\.|p\.m\.)|\b(open 24|24\/7|24 hours|open daily|hours of operation|business hours|horario)\b/i;
+      /\b(mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?\s*(?:[-–—to&,]+\s*(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?)?\s*:?\s*\d{1,2}(?::\d{2})?\s*(?:am|pm|a\.m\.|p\.m\.)|\b(open 24 hours|24\/7 (?:service|emergency)|open 24\/7|open daily|hours of operation|business hours|horario)\b/i;
     for (const p of pages) {
       const m = p.text.match(re);
       if (m) return pass(`Hours are shown (e.g. "${m[0].slice(0, 40)}").`, `El horario aparece (p. ej. "${m[0].slice(0, 40)}").`);
@@ -154,7 +157,7 @@ export const conversionChecks: Record<string, CheckFn> = {
     for (const p of pages) {
       const a = findAddress(p.text);
       if (a) return pass(`Address shown: "${a}".`, `Dirección visible: "${a}".`);
-      if (/serv(ing|e|ices?) (the )?([A-Z][a-z]+(,| and| &)? ?){1,}(area|suburbs|county|chicagoland)/i.test(p.text) || /chicagoland|service area/i.test(p.text))
+      if (SERVICE_AREA_RE.test(p.text) || /chicagoland|service area/i.test(p.text))
         return pass("A service area is described.", "Se describe el área de servicio.");
     }
     return fail("No address or service area found on the site.", "No hay dirección ni área de servicio en el sitio.");
