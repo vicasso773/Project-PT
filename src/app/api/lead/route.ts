@@ -2,13 +2,22 @@
 
 import { NextResponse } from "next/server";
 import { airtableEnabled, leadFields, sendLead } from "@/lib/airtable";
-import { loadReport, prisma } from "@/lib/db";
+import { databaseProblem, loadReport, prisma } from "@/lib/db";
 import { baseUrl, reportPath } from "@/lib/share";
 import { clientIp, rateLimit } from "@/lib/rateLimit";
 
 export const runtime = "nodejs";
 
 export async function POST(req: Request) {
+  try {
+    return await handle(req);
+  } catch (e) {
+    console.error(e);
+    return NextResponse.json({ error: databaseProblem(e) ?? "Something went wrong on the server." }, { status: 500 });
+  }
+}
+
+async function handle(req: Request) {
   if (!airtableEnabled()) return NextResponse.json({ error: "Airtable isn't set up." }, { status: 400 });
   const { id, force } = (await req.json().catch(() => ({}))) as { id?: string; force?: boolean };
   const row = id ? await loadReport(id) : null;

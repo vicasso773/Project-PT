@@ -75,3 +75,16 @@ export async function loadCompetitors(report: ScanReport) {
     })),
   );
 }
+
+/** Turn a database failure into a plain-English explanation (shown in the app). */
+export function databaseProblem(e: unknown): string | null {
+  const msg = `${(e as Error)?.name ?? ""} ${(e as Error)?.message ?? ""}`;
+  if (!/prisma|sqlite|libsql|database|no such table|SQLITE|LibsqlError|turso/i.test(msg)) return null;
+  if (process.env.VERCEL && !process.env.TURSO_DATABASE_URL)
+    return "The database isn't connected: TURSO_DATABASE_URL isn't set in Vercel. Add TURSO_DATABASE_URL and TURSO_AUTH_TOKEN under Settings → Environment Variables, then redeploy.";
+  if (/no such table/i.test(msg))
+    return "The database is connected but its tables haven't been created yet. Run the Turso setup step (npm run db:turso) from the README.";
+  if (/401|unauthori[sz]ed|token/i.test(msg))
+    return "The database rejected the login. Check TURSO_AUTH_TOKEN in Vercel, then redeploy.";
+  return `The database had a problem: ${msg.trim().slice(0, 200)}`;
+}

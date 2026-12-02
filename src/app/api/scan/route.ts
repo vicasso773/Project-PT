@@ -6,7 +6,7 @@ import { ScanError, runScan } from "@/lib/scanner";
 import { runPlacesScan } from "@/lib/scanner/placesMode";
 import { normalizeUrl } from "@/lib/scanner/fetchSite";
 import type { CompareEntry } from "@/lib/scanner/types";
-import { hostOf, recentScan, saveReport } from "@/lib/db";
+import { databaseProblem, hostOf, recentScan, saveReport } from "@/lib/db";
 import { clientIp, rateLimit } from "@/lib/rateLimit";
 
 export const runtime = "nodejs";
@@ -15,6 +15,16 @@ export const maxDuration = 300; // Google's speed test can take up to ~2.5 minut
 const MAX_COMPETITORS = 2;
 
 export async function POST(req: Request) {
+  try {
+    return await handle(req);
+  } catch (e) {
+    console.error(e);
+    const db = databaseProblem(e);
+    return NextResponse.json({ error: db ?? `Something went wrong on the server: ${(e as Error)?.message?.slice(0, 200) ?? "unknown error"}` }, { status: 500 });
+  }
+}
+
+async function handle(req: Request) {
   let body: { url?: string; fresh?: boolean; competitors?: string[]; mode?: "site" | "places"; query?: string };
   try {
     body = await req.json();
@@ -31,8 +41,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ id: await saveReport(report, { kind: "places" }) });
     } catch (e) {
       if (e instanceof ScanError) return NextResponse.json({ error: e.message }, { status: 422 });
-      console.error(e);
-      return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 });
+      throw e;
     }
   }
 

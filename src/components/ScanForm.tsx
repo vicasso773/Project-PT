@@ -47,7 +47,12 @@ export function ScanForm() {
         ),
       });
       const json = await res.json().catch(() => ({}));
-      if (!res.ok || !json.id) throw new Error(json.error ?? "The scan failed. Please try again.");
+      if (!res.ok || !json.id) {
+        if (json.error) throw new Error(json.error);
+        if (res.status === 504) throw new Error("The scan took longer than the server allows. Try again; Google's speed test is sometimes slow.");
+        if (res.status === 401) throw new Error("Password needed. Reload the page and sign in.");
+        throw new Error(`The scan failed (server error ${res.status}). Please try again.`);
+      }
       router.push(`/r/${json.id}`);
     } catch (err) {
       setError((err as Error).message);
