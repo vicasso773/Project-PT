@@ -34,6 +34,27 @@ function jsonLdNodes(ctx: ScanContext): any[] {
 
 const typeOf = (n: any) => ([] as string[]).concat(n?.["@type"] ?? []).join(",");
 
+/** Does robots.txt tell every crawler ("User-agent: *") to stay out of the whole site ("Disallow: /")? Read line by line. */
+function robotsBlocksEveryone(body: string): boolean {
+  let agents: string[] = [];
+  let inRules = false;
+  for (const raw of body.split(/\r?\n/)) {
+    const line = raw.replace(/#.*/, "").trim();
+    const m = line.match(/^([a-z-]+)\s*:\s*(.*)$/i);
+    if (!m) continue;
+    const [key, value] = [m[1].toLowerCase(), m[2].trim()];
+    if (key === "user-agent") {
+      if (inRules) agents = [];
+      inRules = false;
+      agents.push(value);
+    } else {
+      inRules = true;
+      if (key === "disallow" && value === "/" && agents.includes("*")) return true;
+    }
+  }
+  return false;
+}
+
 export const seoChecks: Record<string, CheckFn> = {
   title: (ctx) => {
     const t = ctx.home.$("title").first().text().replace(/\s+/g, " ").trim();
@@ -109,7 +130,7 @@ export const seoChecks: Record<string, CheckFn> = {
   robots: ({ robots }) => {
     if (robots.status === "unknown") return na("We couldn't load robots.txt.", "No pudimos cargar robots.txt.");
     if (robots.status === "missing") return warn("No robots.txt file.", "No hay archivo robots.txt.");
-    const blocksAll = /user-agent:\s*\*\s*[\r\n]+(?:[^\r\n]*[\r\n]+)*?disallow:\s*\/\s*$/im.test(robots.body);
+    const blocksAll = robotsBlocksEveryone(robots.body);
     if (blocksAll) return fail("robots.txt tells Google NOT to index the site.", "robots.txt le dice a Google que NO indexe el sitio.");
     return pass("robots.txt is present and allows Google.", "robots.txt existe y permite a Google.");
   },

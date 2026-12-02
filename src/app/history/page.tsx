@@ -25,7 +25,7 @@ export default async function History({ searchParams }: Props) {
       orderBy: { createdAt: "desc" },
       take: PAGE,
       skip: (page - 1) * PAGE,
-      select: { id: true, createdAt: true, businessName: true, url: true, score: true, label: true, kind: true, leadSavedAt: true },
+      select: { id: true, createdAt: true, businessName: true, url: true, score: true, label: true, kind: true, leadSavedAt: true, status: true },
     }),
     prisma.scan.count({ where }),
   ]);
@@ -75,7 +75,7 @@ export default async function History({ searchParams }: Props) {
               <span className="shrink-0 text-right text-sm text-muted">
                 <span className="block">{r.createdAt.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</span>
                 <span className="block text-xs">
-                  {r.label ? LABEL_TEXT[r.label as ScoreLabel].en : ""}
+                  {r.status === "pending" ? "Scanning…" : r.status === "error" ? "Scan failed" : r.label ? LABEL_TEXT[r.label as ScoreLabel].en : ""}
                   {r.leadSavedAt ? " · lead ✓" : ""}
                 </span>
               </span>
