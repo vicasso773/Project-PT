@@ -9,7 +9,8 @@ export interface PsiData {
   imageSavingsBytes: number | null;
   /** Lighthouse audit pass/fail (null = audit not present in this Lighthouse version). */
   audits: {
-    fontSize: boolean | null;
+    /** Pinch-to-zoom allowed and mobile viewport set (Lighthouse "meta-viewport"). */
+    zoomOk: boolean | null;
     viewport: boolean | null;
     title: boolean | null;
     metaDescription: boolean | null;
@@ -20,6 +21,8 @@ export interface PsiData {
   requestUrls: string[];
   finalUrl: string | null;
 }
+
+const PSI_TIMEOUT_MS = 150_000;
 
 export type PsiResult = { ok: true; data: PsiData } | { ok: false; reason: string };
 
@@ -32,7 +35,7 @@ export async function runPageSpeed(url: string, apiKey = process.env.PAGESPEED_A
   let json: any;
   try {
     const res = await fetch(`https://www.googleapis.com/pagespeedonline/v5/runPagespeed?${qs}`, {
-      signal: AbortSignal.timeout(90_000), // Google's test itself can take 30–60 s
+      signal: AbortSignal.timeout(PSI_TIMEOUT_MS), // Google's test itself usually takes 20–90 s
     });
     json = await res.json();
     if (!res.ok) {
@@ -44,7 +47,8 @@ export async function runPageSpeed(url: string, apiKey = process.env.PAGESPEED_A
       return { ok: false, reason: `PageSpeed error: ${msg.slice(0, 160)}` };
     }
   } catch (e: any) {
-    if (e?.name === "TimeoutError") return { ok: false, reason: "Google's speed test timed out after 90 seconds." };
+    if (e?.name === "TimeoutError")
+      return { ok: false, reason: `Google's speed test took longer than ${PSI_TIMEOUT_MS / 1000} seconds (the site may be very slow). Try again.` };
     return { ok: false, reason: "Couldn't reach Google PageSpeed." };
   }
 
@@ -57,16 +61,19 @@ export async function runPageSpeed(url: string, apiKey = process.env.PAGESPEED_A
       ? a[id].score >= 0.9
       : null;
 
-  // Image savings: older Lighthouse has 3 "opportunity" audits, newer has one "insight".
+  // Image savings. Lighthouse 12.6+ reports one "image-delivery-insight" with per-image wastedBytes;
+  // older versions had three separate audits with overallSavingsBytes.
   let imageSavings: number | null = null;
-  for (const id of ["uses-responsive-images", "uses-optimized-images", "modern-image-formats", "image-delivery-insight"]) {
-    const s = a[id]?.details?.overallSavingsBytes;
-    if (typeof s === "number") imageSavings = (imageSavings ?? 0) + s;
-    else if (a[id] && a[id].score === 1 && imageSavings === null) imageSavings = 0;
-  }
-  if (a["image-delivery-insight"]?.details?.overallSavingsBytes !== undefined) {
-    // If the new insight exists, don't double count with the older audits.
-    imageSavings = a["image-delivery-insight"].details.overallSavingsBytes;
+  const insight = a["image-delivery-insight"];
+  if (insight && insight.scoreDisplayMode !== "error") {
+    const items: any[] = insight.details?.items ?? [];
+    imageSavings = items.reduce((sum, i) => sum + (typeof i?.wastedBytes === "number" ? i.wastedBytes : 0), 0);
+  } else {
+    for (const id of ["uses-responsive-images", "uses-optimized-images", "modern-image-formats"]) {
+      const s = a[id]?.details?.overallSavingsBytes;
+      if (typeof s === "number") imageSavings = (imageSavings ?? 0) + s;
+      else if (a[id]?.score === 1 && imageSavings === null) imageSavings = 0;
+    }
   }
 
   const requestUrls: string[] = (a["network-requests"]?.details?.items ?? [])
@@ -84,8 +91,8 @@ export async function runPageSpeed(url: string, apiKey = process.env.PAGESPEED_A
       totalBytes: num("total-byte-weight"),
       imageSavingsBytes: imageSavings,
       audits: {
-        fontSize: pass("font-size"),
-        viewport: pass("viewport"),
+        zoomOk: pass("meta-viewport"),
+        viewport: pass("meta-viewport") ?? pass("viewport"),
         title: pass("document-title"),
         metaDescription: pass("meta-description"),
         imageAlt: pass("image-alt"),

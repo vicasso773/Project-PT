@@ -4,6 +4,7 @@ import type { Category, CategoryScore, CheckResult, ScoreLabel, Status } from ".
 const VALUE: Record<Exclude<Status, "na">, number> = { pass: 1, warn: 0.5, fail: 0 };
 
 const MIN_COVERAGE = 0.4;
+const MIN_TOTAL_POINTS = 50;
 
 export const CATEGORIES: Category[] = ["conversion", "seo", "speed", "trust", "content"];
 
@@ -38,7 +39,8 @@ export function computeScore(checks: CheckResult[]): {
 
   const usable = categories.filter((c) => c.percent !== null);
   const maxPoints = usable.reduce((s, c) => s + c.max, 0);
-  if (!maxPoints) return { score: null, label: null, categories };
+  // An overall score needs at least half of the 100 points to be checkable; otherwise the bars speak for themselves.
+  if (maxPoints < MIN_TOTAL_POINTS) return { score: null, label: null, categories };
   const points = usable.reduce((s, c) => s + (c.max * (c.percent as number)) / 100, 0);
   const score = Math.round((points / maxPoints) * 100);
   return { score, label: labelFor(score), categories };

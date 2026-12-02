@@ -102,7 +102,7 @@ export const seoChecks: Record<string, CheckFn> = {
   canonical: (ctx) => {
     const c = ctx.home.$('link[rel="canonical"]').attr("href");
     if (c) return pass(`Canonical: ${c}`, `Canónica: ${c}`);
-    if (ctx.psi?.audits.canonical) return pass("Canonical tag added by the site builder.", "Etiqueta canónica agregada por el constructor.");
+    if (ctx.psi?.audits.canonical) return pass("Canonical tag is added by a script after the page loads.", "La etiqueta canónica se agrega con un script al cargar.");
     return warn("No canonical tag.", "No hay etiqueta canónica.");
   },
 

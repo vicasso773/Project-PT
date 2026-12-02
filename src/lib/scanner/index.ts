@@ -167,6 +167,8 @@ export async function runScan(input: string, opts: ScanOptions = {}): Promise<Sc
     );
   if (!psi.ok) notes.push(L(`Speed checks skipped: ${psi.reason}`, "Se omitieron las pruebas de velocidad (Google PageSpeed no disponible)."));
   if (placesReason) notes.push(L(placesReason, "No se comparó con la ficha de Google."));
+  if (score === null)
+    notes.push(L("Too little could be checked for a fair overall score, so only the category results are shown.", "Se pudo revisar muy poco para dar una puntuación total justa; solo se muestran las categorías."));
   const thinCats = categories.filter((c) => c.percent === null);
   if (thinCats.length)
     notes.push(L(`Not enough could be checked in: ${thinCats.map((c) => CATEGORY_NAMES[c.category].en).join(", ")}, so ${thinCats.length === 1 ? "it was" : "they were"} left out of the total.`, `No se pudo revisar lo suficiente en: ${thinCats.map((c) => CATEGORY_NAMES[c.category].es).join(", ")}; no cuenta en el total.`));
