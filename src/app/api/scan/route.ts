@@ -10,7 +10,7 @@ import { hostOf, recentScan, saveReport } from "@/lib/db";
 import { clientIp, rateLimit } from "@/lib/rateLimit";
 
 export const runtime = "nodejs";
-export const maxDuration = 120; // Google's speed test can take up to ~60 seconds
+export const maxDuration = 300; // Google's speed test can take up to ~2.5 minutes on slow sites
 
 const MAX_COMPETITORS = 2;
 

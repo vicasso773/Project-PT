@@ -182,7 +182,7 @@ Vercel hosts the app for free on its Hobby plan. There's one extra step: Vercel 
 
 **Custom address** (e.g. `scan.precisetalons.com`): in Vercel go to **Project → Settings → Domains**. Share links and QR codes pick up the address automatically; if they ever look wrong, set `PUBLIC_BASE_URL=https://scan.precisetalons.com`.
 
-**Scan time:** a full scan takes 20–70 seconds, mostly Google's speed test. The scan route allows up to 120 seconds, which Vercel's current plans support.
+**Scan time:** a full scan usually takes 20–90 seconds, mostly Google's speed test (it waits up to 2½ minutes for very slow sites). The scan route allows up to 300 seconds, which Vercel's current plans support.
 
 **Cloudflare later:** the app doesn't depend on anything Vercel-specific, and Turso works from Cloudflare too. Moving it is a separate project when you're ready.
 
@@ -216,6 +216,7 @@ Vercel hosts the app for free on its Hobby plan. There's one extra step: Vercel 
 - Inside a category, each check has a **weight**. **Pass** earns all of it, **warn** earns half, **fail** earns none.
 - **Couldn't check** items are left out, and the category is scored on what could be checked.
 - If less than 40% of a category could be checked, the whole category shows "Couldn't check" and the total is rescaled over the others, so one lonely check never speaks for a whole category.
+- If less than half of the 100 points could be checked (for example, a site that blocks scanners), no overall score is shown, only the category bars.
 - The **Spanish option** is shown as a bonus but never scored.
 - **Labels:** 0–49 *Needs urgent work* (red), 50–74 *Needs work* (yellow), 75–89 *Good* (green), 90–100 *Excellent* (green).
 - **Fix these first** = the 5 problems that lose the most points, nudged toward quick fixes.

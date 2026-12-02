@@ -71,8 +71,8 @@ export const UI = {
   noWebsiteMode: { en: "No website: Google listing only", es: "Sin sitio web: solo ficha de Google" },
   scoreTitle: { en: "Website score", es: "Puntuación del sitio" },
   scoreMethod: {
-    en: "Each category is worth points: Conversion 30, SEO and tracking 25, Speed and mobile 25, Trust 10, Content 10. Inside a category, each check is worth its weight: pass earns all of it, warn earns half, fail earns none. Checks we couldn't run are left out and the category is scored on what we could check. If less than 40% of a category could be checked, the whole category is left out and the total is rescaled.",
-    es: "Cada categoría vale puntos: Conversión 30, SEO y medición 25, Velocidad y celular 25, Confianza 10, Contenido 10. Dentro de cada categoría, cada revisión vale su peso: aprobada gana todo, advertencia la mitad, falla nada. Lo que no se pudo revisar no cuenta. Si se revisó menos del 40% de una categoría, se excluye y el total se recalcula.",
+    en: "If less than half of the 100 points could be checked, no overall score is given. Each category is worth points: Conversion 30, SEO and tracking 25, Speed and mobile 25, Trust 10, Content 10. Inside a category, each check is worth its weight: pass earns all of it, warn earns half, fail earns none. Checks we couldn't run are left out and the category is scored on what we could check. If less than 40% of a category could be checked, the whole category is left out and the total is rescaled.",
+    es: "Si se pudo revisar menos de la mitad de los 100 puntos, no se da puntuación total. Cada categoría vale puntos: Conversión 30, SEO y medición 25, Velocidad y celular 25, Confianza 10, Contenido 10. Dentro de cada categoría, cada revisión vale su peso: aprobada gana todo, advertencia la mitad, falla nada. Lo que no se pudo revisar no cuenta. Si se revisó menos del 40% de una categoría, se excluye y el total se recalcula.",
   },
 } satisfies Record<string, Text>;
 

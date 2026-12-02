@@ -7,7 +7,7 @@ const MAX_BYTES = 5 * 1024 * 1024; // ignore anything past 5 MB of HTML
 
 export class ScanError extends Error {
   constructor(
-    public code: "invalid-url" | "not-found" | "timeout" | "refused" | "blocked" | "http-error" | "unreachable",
+    public code: "invalid-url" | "not-found" | "timeout" | "refused" | "blocked" | "http-error" | "unreachable" | "tls",
     message: string,
   ) {
     super(message);
@@ -55,6 +55,9 @@ function describeNetworkError(err: unknown, url: string): ScanError {
     return new ScanError("timeout", `${url} didn't respond within 20 seconds. The site may be down or very slow.`);
   if (code === "ENOTFOUND" || code === "EAI_AGAIN")
     return new ScanError("not-found", `We couldn't find a website at ${url}. Check the spelling, or the domain may have expired.`);
+  const all = `${code} ${e?.message ?? ""} ${(e?.cause as { message?: string })?.message ?? ""}`;
+  if (/CERT|TLS|SSL|EPROTO|self.signed|altname/i.test(all))
+    return new ScanError("tls", `${url} has a problem with its security certificate.`);
   if (code === "UND_ERR_SOCKET" || /PROTOCOL_ERROR|other side closed/i.test(String(e?.message) + String((e?.cause as { message?: string })?.message)))
     return new ScanError("blocked", `${url} cut off our connection. The site appears to block automated scanners (real visitors are not affected).`);
   if (code === "ECONNREFUSED" || code === "ECONNRESET")
@@ -119,8 +122,9 @@ export async function fetchHomePage(input: URL): Promise<FetchedPage & { httpsWo
   } catch (e) {
     firstError = e as ScanError;
   }
-  if (!page && firstError?.code !== "not-found") {
-    // Maybe the site only works on plain http.
+  if (!page && (firstError?.code === "tls" || firstError?.code === "refused")) {
+    // Secure version is broken or switched off: see whether the site works on plain http.
+    // (Not when the site blocked us or timed out: that says nothing about whether https works.)
     const httpUrl = new URL(input.toString());
     httpUrl.protocol = "http:";
     try {

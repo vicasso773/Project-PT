@@ -46,12 +46,16 @@ export const speedChecks: Record<string, CheckFn> = {
     return fail("Not set up for phones; it shows a shrunken desktop page.", "No está configurado para celular; se ve la versión de computadora diminuta.");
   },
   "readable-text": (ctx) => {
-    const f = ctx.psi?.audits.fontSize;
-    if (f === true) return pass("Text is a readable size on phones.", "El texto es legible en celular.");
-    if (f === false) return fail("Some text is too small to read on a phone without zooming.", "Parte del texto es muy pequeño para leer en celular.");
-    if (!ctx.home.$('meta[name="viewport" i]').length && !ctx.psi?.audits.viewport)
+    // Google's test checks that the page is sized for phones AND lets people pinch-zoom small text.
+    const z = ctx.psi?.audits.zoomOk;
+    if (z === true) return pass("Sized for phones, and people can pinch-zoom to enlarge text.", "Adaptado al celular y permite ampliar el texto.");
+    const vp = ctx.home.$('meta[name="viewport" i]').attr("content") ?? "";
+    if (z === false && /user-scalable\s*=\s*(no|0)|maximum-scale\s*=\s*1(\.0)?\b/i.test(vp))
+      return fail("The site blocks pinch-zoom on phones, so people can't enlarge small text.", "El sitio bloquea el zoom en celulares; no se puede ampliar el texto pequeño.");
+    if (z === false) return fail("The page isn't sized for phones or blocks pinch-zoom, so small text is hard to read.", "La página no se adapta al celular o bloquea el zoom; el texto pequeño es difícil de leer.");
+    if (!ctx.thin && !ctx.home.$('meta[name="viewport" i]').length)
       return fail("Without a mobile setup, text shows up tiny on phones.", "Sin configuración móvil, el texto se ve diminuto.");
-    return na("Google's text-size test wasn't available for this scan.", "La prueba de tamaño de texto no estuvo disponible.");
+    return na("Google's mobile readability test wasn't available for this scan.", "La prueba de legibilidad móvil no estuvo disponible.");
   },
   "page-weight": (ctx) => {
     const b = ctx.psi?.totalBytes;
